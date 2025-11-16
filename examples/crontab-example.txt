@@ -1,0 +1,15 @@
+# Crontab examples for minecraft-server-tools
+# Install with: crontab -e
+# Note: systemd timers are recommended over cron
+
+# Backup every 30 minutes (only when players online)
+*/30 * * * * cd /path/to/minecraft && ./server.sh backup >> /var/log/minecraft-backup.log 2>&1
+
+# Force backup daily at 3 AM
+0 3 * * * cd /path/to/minecraft && ./server.sh fbackup >> /var/log/minecraft-backup.log 2>&1
+
+# Purge old backups weekly
+0 4 * * 0 cd /path/to/minecraft && ./server.sh purge >> /var/log/minecraft-purge.log 2>&1
+
+# Monitor server status every 5 minutes
+*/5 * * * * cd /path/to/minecraft && ./server.sh health > /var/www/html/minecraft-status.json

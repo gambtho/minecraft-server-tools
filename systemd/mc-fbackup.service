@@ -5,10 +5,13 @@ Description=Force backup of Minecraft Server
 Type=simple
 User=minecraft
 Group=minecraft
+WorkingDirectory=/var/minecraft
+StandardOutput=journal
+StandardError=journal
 ExecStart=/var/minecraft/server.sh fbackup
 Restart=on-failure
 RestartSec=10s
-StartLimitInterval=10min
+StartLimitIntervalSec=600
 StartLimitBurst=8
 
 [Install]

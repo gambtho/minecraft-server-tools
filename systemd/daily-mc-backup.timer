@@ -3,6 +3,8 @@ Description=Force Backup Minecraft Server Daily
 
 [Timer]
 OnCalendar=daily
+Persistent=true
+AccuracySec=1min
 Unit=mc-fbackup.service
 
 [Install]

@@ -1,4 +1,7 @@
-function borg_init() {
+#!/bin/bash
+# BORG backup backend for minecraft-server-tools
+
+borg_init() {
 	local encryption
 	if [ -z "$BACKUP_PASSCOMMAND" ] ; then
 		log_info "borg: no password given, repository is not protected"
@@ -8,7 +11,7 @@ function borg_init() {
 	fi
 
     export BORG_PASSCOMMAND="$BACKUP_PASSCOMMAND"
-    for backup_dir in ${BACKUP_DIRS[*]}
+    for backup_dir in "${BACKUP_DIRS[@]}"
     do
 		log_debug "Initializing repo at $backup_dir "
         # borg will check if repo exists
@@ -16,10 +19,15 @@ function borg_init() {
 	done
 }
 
-function borg_create_backup() {
+borg_create_backup() {
     export BORG_PASSCOMMAND="$BACKUP_PASSCOMMAND"
     local retcode=255
-    for backup_dir in ${BACKUP_DIRS[*]}
+
+    # Generate backup metadata
+    local metadata_file="${WORLD_NAME}/.backup_metadata.json"
+    generate_backup_metadata "$metadata_file"
+
+    for backup_dir in "${BACKUP_DIRS[@]}"
     do
         export BORG_REPO="$backup_dir"
 
@@ -39,12 +47,12 @@ function borg_create_backup() {
         log_debug "borg: pruning repository at \"$backup_dir\""
 
         borg prune                          \
-            --prefix '{hostname}-'          \
-            --keep-minutely 2               \
-            --keep-hourly   24              \
-            --keep-daily    7               \
-            --keep-weekly   4               \
-            --keep-monthly  6               \
+            --prefix "${BACKUP_NAME}_"      \
+            --keep-minutely ${BORG_KEEP_MINUTELY:-2}   \
+            --keep-hourly   ${BORG_KEEP_HOURLY:-24}    \
+            --keep-daily    ${BORG_KEEP_DAILY:-7}      \
+            --keep-weekly   ${BORG_KEEP_WEEKLY:-4}     \
+            --keep-monthly  ${BORG_KEEP_MONTHLY:-6}    \
             "$backup_dir"
 
         local prune_exit=$?
@@ -62,23 +70,32 @@ function borg_create_backup() {
         fi
         #exit ${global_exit}
     done
+
+    # Clean up metadata file
+    rm -f "${WORLD_NAME}/.backup_metadata.json"
+
     return $retcode
 }
 
 # server_restore relies on output format of this function
-function borg_ls() {
+borg_ls() {
     export BORG_PASSCOMMAND="$BACKUP_PASSCOMMAND"
     borg list "$1" | cut -d' ' -f1 | sort -r
 }
 
-function borg_restore() {
+borg_restore() {
     export BORG_PASSCOMMAND="$BACKUP_PASSCOMMAND"
     local remote="$1"
     local snapshot="$2"
 	local dest="$3"
 
     export BORG_REPO="$remote"
-	cd "$dest"
+	cd "$dest" || {
+		log_error "borg: failed to change to destination directory"
+		return 1
+	}
     borg extract "${remote}::${snapshot}"
-	cd - > /dev/null
+	local status=$?
+	cd - > /dev/null || true
+	return $status
 }
